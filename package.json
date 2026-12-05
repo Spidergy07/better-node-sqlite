@@ -1,6 +1,6 @@
 {
   "name": "better-node-sqlite",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "better-sqlite3's API on the built-in node:sqlite. No native build, no node-gyp.",
   "main": "index.js",
   "types": "index.d.ts",
@@ -31,8 +31,21 @@
     "mocha": "^11.8.0"
   },
   "devDependencies": {
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
     "drizzle-orm": "^0.45.4",
     "knex": "^3.3.0",
     "kysely": "^0.29.9"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Spidergy07/better-node-sqlite.git"
+  },
+  "homepage": "https://github.com/Spidergy07/better-node-sqlite#readme",
+  "bugs": {
+    "url": "https://github.com/Spidergy07/better-node-sqlite/issues"
+  },
+  "author": "Thanadech Saengchan",
+  "overrides": {
+    "better-sqlite3": "npm:better-node-sqlite@^0.1.0"
   }
 }

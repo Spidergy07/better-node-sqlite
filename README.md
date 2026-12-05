@@ -14,7 +14,7 @@ const db = new Database('app.db');
 const row = db.prepare('select * from users where id = ?').get(1);
 ```
 
-To fix a dependency that pulls in `better-sqlite3` and fails to install, alias it in your `package.json` without touching its code:
+To fix a dependency that pulls in `better-sqlite3` and fails to install, alias it in your `package.json` without touching its code. npm then installs this package wherever `better-sqlite3` was asked for, with no native build:
 
 ```json
 { "overrides": { "better-sqlite3": "npm:better-node-sqlite" } }
@@ -30,6 +30,7 @@ Tested in `test/` with no changes to the libraries:
 
 - **Kysely**: `new SqliteDialect({ database: new Database(file) })`
 - **Drizzle**: `drizzle-orm/better-sqlite3` (it imports `better-sqlite3` itself, so alias it as shown above)
+- **Prisma 7**: `@prisma/adapter-better-sqlite3`, with the `overrides` alias above (the adapter depends on `better-sqlite3` directly); unique and not-null violations map to Prisma's error kinds
 - **Knex**: subclass the better-sqlite3 client and return this package from `_driver()`
 
 ```js
