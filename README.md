@@ -20,6 +20,17 @@ To fix a dependency that pulls in `better-sqlite3` and fails to install, alias i
 { "overrides": { "better-sqlite3": "npm:better-node-sqlite" } }
 ```
 
+If a library only lists `better-sqlite3` as a peer dependency (Drizzle does), add the alias as your own dependency too, and point the override at it so npm accepts it for the peer range:
+
+```json
+{
+  "dependencies": { "better-sqlite3": "npm:better-node-sqlite@^0.1.1" },
+  "overrides": { "better-sqlite3": "$better-sqlite3" }
+}
+```
+
+This also works in Electron's main process (tested on Electron 45), with no `electron-rebuild`.
+
 ## Why
 
 `node:sqlite` is close to a drop-in replacement, but it binds parameters differently ([nodejs/node#67353](https://github.com/nodejs/node/issues/67353)), returns null-prototype rows, and lacks `transaction()`, `pragma()`, `pluck()` and the rest. Kysely, Knex, Drizzle and Prisma were written against `better-sqlite3`, so they can't take a `node:sqlite` database as is. This package closes that gap.
@@ -29,7 +40,7 @@ To fix a dependency that pulls in `better-sqlite3` and fails to install, alias i
 Tested in `test/` with no changes to the libraries:
 
 - **Kysely**: `new SqliteDialect({ database: new Database(file) })`
-- **Drizzle**: `drizzle-orm/better-sqlite3` (it imports `better-sqlite3` itself, so alias it as shown above)
+- **Drizzle**: `drizzle-orm/better-sqlite3` (it imports `better-sqlite3` as a peer dependency, so use the dependency + override form above)
 - **Prisma 7**: `@prisma/adapter-better-sqlite3`, with the `overrides` alias above (the adapter depends on `better-sqlite3` directly); unique and not-null violations map to Prisma's error kinds
 - **Knex**: subclass the better-sqlite3 client and return this package from `_driver()`
 
