@@ -67,10 +67,10 @@ Overhead compared with calling `node:sqlite` directly (`node bench/overhead.js`,
 
 | Case | node:sqlite | better-node-sqlite |
 |---|---|---|
-| `get` by primary key, 100k times | 63 ms | 70 ms |
-| `all` over 10k rows, 20 times | 78 ms | 79 ms |
-| `iterate` over 10k rows, 20 times | 120 ms | 119 ms |
-| `run` insert, 100k in one transaction | 32 ms | 40 ms |
+| `get` by primary key, 100k times | 62 ms | 66 ms |
+| `all` over 10k rows, 20 times | 75 ms | 83 ms |
+| `iterate` over 10k rows, 20 times | 100 ms | 105 ms |
+| `run` insert, 100k in one transaction | 25 ms | 32 ms |
 
 ## License
 

@@ -133,6 +133,15 @@ function parameterInfo(source) {
 }
 
 function validateBindings({ anonymous, names }, args) {
+  // Fast path for the common case: only positional scalar values.
+  if (!names.length && args.length === anonymous) {
+    let scalar = true;
+    for (let i = 0; i < args.length && scalar; i++) {
+      const v = args[i];
+      scalar = v == null || typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint' || v instanceof Uint8Array;
+    }
+    if (scalar) return args;
+  }
   const packed = bindArgs(args);
   const named = packed.length && isPlainObject(packed[0]) ? packed[0] : null;
   const values = named ? packed.slice(1) : packed;
@@ -329,6 +338,9 @@ class Statement {
   #safeIntegers;
   #params;
   #cols;
+  #schema;
+  #ddl;
+  #otherChanges;
 
   constructor(db, source) {
     this.database = db;
@@ -338,6 +350,10 @@ class Statement {
     this.#s.setAllowUnknownNamedParameters(true);
     this.#params = parameterInfo(this.#s.sourceSQL);
     this.#cols = this.#s.columns();
+    this.#schema = db._schema;
+    this.#ddl = /^\s*(?:CREATE|ALTER|DROP)\b/i.test(this.#s.sourceSQL);
+    // node:sqlite reports the previous statement's changes for anything but INSERT/UPDATE/DELETE; better-sqlite3 reports 0.
+    this.#otherChanges = !/^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(this.#s.sourceSQL);
     this.reader = this.#cols.length > 0;
     this.#s.setReturnArrays(true);
     this.readonly = readonlySql(this.#s.sourceSQL);
@@ -366,7 +382,6 @@ class Statement {
   }
 
   // Rows are read as arrays and rebuilt here, which is faster than copying node:sqlite's null-prototype objects.
-  // Column info is cached; a changed width means SQLite re-prepared after a schema change, so refresh it.
   #row(r) {
     if (r === undefined) return r;
     if (this.#pluck) return this.#value(r[0]);
@@ -374,7 +389,11 @@ class Statement {
       for (let i = 0; i < r.length; i++) r[i] = this.#value(r[i]);
       return r;
     }
-    if (this.#cols.length !== r.length) this.#cols = this.#s.columns();
+    // Column names are cached; refresh after a schema change on this connection, or a width change from another one.
+    if (this.#schema !== this.database._schema || this.#cols.length !== r.length) {
+      this.#cols = this.#s.columns();
+      this.#schema = this.database._schema;
+    }
     const cols = this.#cols;
     const result = {};
     for (let i = 0; i < cols.length; i++) {
@@ -389,8 +408,9 @@ class Statement {
     if (!this.database._unsafe && this.database._iterating) throw new TypeError('This database connection is busy executing a query');
     const args = this.#args(a);
     if (this.database._verbose) this.database._trace(args.length ? expandSql(this.source, args, true) : this.source);
-    const changeStatement = !/^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(this.#s.sourceSQL);
+    const changeStatement = this.#otherChanges;
     const before = changeStatement ? this.database._totalChanges() : 0;
+    if (this.#ddl) this.database._schema++;
     const r = this.database._statementCall(this.#s.sourceSQL, () => this.#s.run(...args));
     return {
       changes: Number(changeStatement ? this.database._totalChanges() - before : r.changes),
@@ -558,6 +578,7 @@ class DatabaseCore {
     // node:sqlite deserializes into a writable connection; query_only makes SQLite itself reject writes.
     if (serialized && options.readonly) this._native.exec('PRAGMA query_only = ON');
     this._safeIntegers = false;
+    this._schema = 0;
     this._busy = 0;
     this._iterating = 0;
     this._unsafe = false;
@@ -616,6 +637,7 @@ class DatabaseCore {
   }
 
   _statementCall(source, fn) {
+    if (!this._tableParameters.size) return this._call(fn);
     const previous = this._activeTableMasks;
     this._activeTableMasks = this._tableMasks(source);
     try {
@@ -676,6 +698,7 @@ class DatabaseCore {
     if (typeof source !== 'string') throw new TypeError('Expected first argument to be a string');
     this._trace(source);
     source = this._virtualTableSql(source);
+    this._schema++; // exec may change the schema; prepared statements refresh their column names
     this._call(() => this._native.exec(source));
     return this;
   }

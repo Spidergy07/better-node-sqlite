@@ -112,3 +112,14 @@ test('breaking out of iterate() releases the statement', () => {
 test('numbered parameters count by highest index', () => {
   assert.deepEqual(db().prepare('select ?1 as a, ?1 as b, ?2 as c').get(5, 6), { a: 5, b: 5, c: 6 });
 });
+
+test('prepared statements see renamed columns', () => {
+  const d = db();
+  d.exec('create table t (a, b); insert into t values (1, 2)');
+  const s = d.prepare('select * from t');
+  assert.deepEqual(s.get(), { a: 1, b: 2 });
+  d.exec('alter table t rename column b to c');
+  assert.deepEqual(s.get(), { a: 1, c: 2 });
+  d.prepare('alter table t rename column c to e').run();
+  assert.deepEqual(s.get(), { a: 1, e: 2 });
+});
