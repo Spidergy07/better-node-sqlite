@@ -14,7 +14,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "test:upstream": "sh scripts/upstream-tests.sh"
+    "test:upstream": "sh scripts/upstream-tests.sh",
+    "test:upstream:check": "node scripts/check-upstream.js"
   },
   "keywords": [
     "sqlite",
@@ -25,10 +26,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@types/better-sqlite3": "^9.6.0",
-    "chai": "^4.5.0",
-    "fs-extra": "^11.4.1",
-    "mocha": "^11.8.0"
+    "@types/better-sqlite3": "^9.6.0"
   },
   "devDependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",

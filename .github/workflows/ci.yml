@@ -1,8 +1,20 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # Weekly, so a new Node release that changes node:sqlite shows up here before users hit it.
+  schedule:
+    - cron: "0 3 * * 1"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: [24, 26]
@@ -10,6 +22,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: "${{ matrix.node }}" }
-      - run: npm install
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+          cache: npm
+      - run: npm ci
       - run: npm test
+
+  upstream:
+    name: better-sqlite3 test suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      - run: npm run test:upstream:check
+
+  package:
+    name: install from tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm pack
+      - name: Install the packed tarball in an empty project
+        run: |
+          mkdir /tmp/consumer && cd /tmp/consumer
+          npm init -y > /dev/null
+          npm install "$GITHUB_WORKSPACE"/better-node-sqlite-*.tgz
+          node -e "const D=require('better-node-sqlite');const db=new D(':memory:');console.log(db.prepare('select sqlite_version() v').get())"
